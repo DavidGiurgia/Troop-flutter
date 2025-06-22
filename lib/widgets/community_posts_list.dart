@@ -26,7 +26,7 @@ class CommunityPostsList extends ConsumerWidget {
           itemBuilder: (context, index) {
             final post = posts[index];
             return ListTile(
-              title: Text(post.content),
+              title: Text(post.basePost.caption ?? 'No caption'),
               // Adaugă mai multe detalii despre postare după nevoie
             );
           },

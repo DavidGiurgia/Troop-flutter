@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/models/post.dart';
 import 'package:zic_flutter/widgets/post_items/post_media.dart';
 import 'package:zic_flutter/widgets/post_items/post_poll.dart';
 import 'post_link_preview.dart';
 
 class PostTypeSpecificContent extends StatelessWidget {
-  final Post post;
+  final CompletePost post;
 
   const PostTypeSpecificContent({super.key, required this.post});
 
   @override
   Widget build(BuildContext context) {
     try {
-      switch (post.type) {
+      switch (post.basePost.type) {
         case PostType.link:
           return Padding(
             padding: const EdgeInsets.fromLTRB(60.0, 0, 12, 0),

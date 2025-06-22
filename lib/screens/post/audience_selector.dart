@@ -46,17 +46,64 @@ class AudienceSelector extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              postCreationState.selectedAudience != "friends"
-                  ? TablerIcons.users_group
-                  : TablerIcons.users,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              postCreationState.selectedAudience == "friends"
-                  ? "To your friends"
-                  : postCreationState.selectedCommunity?.name ?? "Unknown community",
-              style: TextStyle(fontSize: 16),
+            if (postCreationState.selectedAudience != "friends")
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color:
+                      AppTheme.isDark(context)
+                          ? AppTheme.grey800
+                          : AppTheme.grey100,
+                  borderRadius: BorderRadius.circular(12), // Colțuri rotunjite
+                  image:
+                      postCreationState.selectedCommunity!.bannerUrl.isNotEmpty
+                          ? DecorationImage(
+                            image: NetworkImage(
+                              postCreationState.selectedCommunity!.bannerUrl,
+                            ),
+                            fit: BoxFit.cover,
+                          )
+                          : null,
+                ),
+                child:
+                    postCreationState.selectedCommunity!.bannerUrl.isEmpty
+                        ? const Icon(TablerIcons.users_group, size: 24)
+                        : null,
+              ),
+
+            if (postCreationState.selectedAudience == "friends")
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12), // Colțuri rotunjite
+                ),
+                child: const Icon(TablerIcons.users, size: 24),
+              ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    postCreationState.selectedAudience == "friends"
+                        ? "Friends"
+                        : postCreationState.selectedCommunity!.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Text(
+                    postCreationState.selectedAudience == "friends"
+                        ? "Your friends will see this post"
+                        : "${postCreationState.selectedCommunity!.members.length} members",
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

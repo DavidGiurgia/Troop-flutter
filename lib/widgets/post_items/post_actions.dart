@@ -3,14 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:zic_flutter/core/api/post_service.dart';
 import 'package:zic_flutter/core/app_theme.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/providers/post_provider.dart';
 import 'package:zic_flutter/core/providers/user_provider.dart';
 import 'package:zic_flutter/screens/post/create_post/create_post.dart';
 import 'package:zic_flutter/screens/post/replies_screen.dart';
 
 class PostActions extends ConsumerStatefulWidget {
-  final Post post;
+  final CompletePost post;
   final bool isParentPost;
   const PostActions({super.key, required this.post, this.isParentPost = false});
 
@@ -26,7 +26,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
     if (user == null) return const SizedBox.shrink();
 
     final repliesCount = ref
-        .watch(postRepliesProvider(widget.post.id!))
+        .watch(postRepliesProvider(widget.post.basePost.id!))
         .when(
           data: (replies) => replies.length,
           loading: () => 0, // Show 0 while loading, or a different placeholder.
@@ -55,7 +55,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
               MaterialPageRoute(
                 builder:
                     (context) =>
-                        CreatePost(isReply: true, replyTo: widget.post),
+                        CreatePost(parentPost: widget.post),
               ),
             );
           },
@@ -139,7 +139,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
     final currentUser = ref.read(userProvider).value;
     if (currentUser == null) return;
 
-    final bool isCurentUserPost = widget.post.userId == currentUser.id;
+    final bool isCurentUserPost = widget.post.basePost.authorId == currentUser.id;
     showModalBottomSheet(
       backgroundColor:
           AppTheme.isDark(context) ? AppTheme.grey900 : Colors.white,
@@ -157,7 +157,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            if (isCurentUserPost && widget.post.anonymousPost)
+            if (isCurentUserPost && widget.post.basePost.anonymousPost)
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 26,
@@ -324,13 +324,13 @@ class _PostActionsState extends ConsumerState<PostActions> {
   }
 
   Future<void> _revealIdentity() async {
-    await PostService.revealIdentity(widget.post.id!);
+    await PostService.revealIdentity(widget.post.basePost.id!);
     ref.invalidate(creatorPostsProvider);
   }
 
   Future<void> _deletePost() async {
-    debugPrint('deleting post ${widget.post.id}');
-    await PostService.deletePost(widget.post.id!);
+    debugPrint('deleting post ${widget.post.basePost.id}');
+    await PostService.deletePost(widget.post.basePost.id!);
     ref.invalidate(creatorPostsProvider);
   }
 
@@ -348,7 +348,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
 
   void _reportPost() {
     // Implement report post functionality
-    debugPrint('Reporting post ${widget.post.id}');
+    debugPrint('Reporting post ${widget.post.basePost.id}');
     // You might want to add this to a provider or call an API
   }
 }

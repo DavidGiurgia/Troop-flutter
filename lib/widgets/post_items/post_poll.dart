@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:zic_flutter/core/app_theme.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/models/poll.dart';
-import 'package:zic_flutter/core/models/post.dart';
 
 class PostPoll extends StatefulWidget {
-  final Post post;
+  final CompletePost post;
   final bool showResults;
   final int? userVotedOptionIndex;
 

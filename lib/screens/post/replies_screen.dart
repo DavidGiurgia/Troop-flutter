@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/providers/post_provider.dart';
 import 'package:zic_flutter/screens/post/create_post/create_post.dart';
 import 'package:zic_flutter/widgets/post_items/post_item.dart';
 
 class RepliesScreen extends ConsumerWidget {
-  final Post parentPost;
+  final CompletePost parentPost;
   const RepliesScreen({super.key, required this.parentPost});
 
   Future<void> _refreshReplies(WidgetRef ref, String parentPostId) async {
@@ -17,17 +17,13 @@ class RepliesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (parentPost.id == null) {
-      return Center(
-        child: Text("Post not found.", style: TextStyle(color: Colors.grey)),
-      );
-    }
-    final postsAsync = ref.watch(postRepliesProvider(parentPost.id!));
+    
+    final postsAsync = ref.watch(postRepliesProvider(parentPost.basePost.id!));
 
     return Scaffold(
       appBar: AppBar(title: Text("Replies"), actions: []),
       body: RefreshIndicator(
-        onRefresh: () => _refreshReplies(ref, parentPost.id!),
+        onRefresh: () => _refreshReplies(ref, parentPost.basePost.id!),
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
@@ -42,7 +38,7 @@ class RepliesScreen extends ConsumerWidget {
                     postsAsync.when(
                       data: (posts) {
                         posts.sort(
-                          (a, b) => b.createdAt.compareTo(a.createdAt),
+                          (a, b) => b.basePost.createdAt.compareTo(a.basePost.createdAt),
                         );
 
                         return Column(
@@ -90,7 +86,7 @@ class RepliesScreen extends ConsumerWidget {
             context,
             MaterialPageRoute(
               builder:
-                  (context) => CreatePost(isReply: true, replyTo: parentPost),
+                  (context) => CreatePost(parentPost: parentPost),
             ),
           );
         },

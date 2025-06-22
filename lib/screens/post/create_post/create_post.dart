@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zic_flutter/core/app_theme.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/providers/user_provider.dart';
 import 'package:zic_flutter/screens/post/audience_selector.dart';
 import 'package:zic_flutter/screens/post/create_post/action_buttons.dart';
@@ -14,16 +14,14 @@ import 'package:zic_flutter/widgets/switch.dart';
 class CreatePost extends ConsumerStatefulWidget {
   // Revertit la ConsumerStatefulWidget
   final String initialAudience;
-  final bool isReply;
-  final Post? replyTo;
-  final Post? postToEdit;
+  final CompletePost? parentPost;
+  final CompletePost? postToEdit;
 
   const CreatePost({
     super.key,
     this.initialAudience = "friends",
-    this.isReply = false,
     this.postToEdit,
-    this.replyTo,
+    this.parentPost,
   });
 
   @override
@@ -74,16 +72,11 @@ class _CreatePostState extends ConsumerState<CreatePost> {
         body: Center(child: Text("Please login to create a post")),
       );
     }
-    if (widget.isReply && widget.replyTo == null) {
-      return const Scaffold(
-        body: Center(child: Text("Please select a post to reply to")),
-      );
-    }
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.isReply
+          widget.parentPost != null
               ? "Reply"
               : widget.postToEdit == null
               ? "New post"
@@ -96,21 +89,7 @@ class _CreatePostState extends ConsumerState<CreatePost> {
               onPressed:
                   postCreationState.isValid && !postCreationState.isLoading
                       ? () async {
-                        if (widget.postToEdit != null) {
-                          await notifier.updatePost(
-                            context: context, // Pass context for toast
-                            postId: widget.postToEdit!.id!, // !!!
-                          );
-                        } else {
-                          await notifier.createPost(
-                            context: context, // Pass context for toast
-                            isReply: widget.isReply,
-                            replyTo: widget.replyTo,
-                          );
-                        }
-                        // Pop the screen only if the operation was successful
-                        // and no validation message is present after the operation.
-                        // The notifier's methods should handle setting isValid/validationMessage.
+                        await notifier.submitPost(context: context);
                         if (!postCreationState.isLoading &&
                             postCreationState.isValid) {
                           if (context.mounted) Navigator.pop(context);
@@ -118,7 +97,7 @@ class _CreatePostState extends ConsumerState<CreatePost> {
                       }
                       : () {},
               text:
-                  widget.isReply
+                  widget.parentPost != null
                       ? "Reply"
                       : widget.postToEdit == null
                       ? "Post"
@@ -138,15 +117,23 @@ class _CreatePostState extends ConsumerState<CreatePost> {
       body: Stack(
         children: [
           Container(
-            margin: EdgeInsets.only(bottom: widget.isReply ? 50.0 : 100.0),
+            margin: EdgeInsets.only(
+              bottom: widget.parentPost != null ? 50.0 : 100.0,
+            ),
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (postCreationState.selectedAudience != 'friends' ||
-                      (widget.isReply && widget.replyTo?.anonymousPost == true))
+                  if ((postCreationState.selectedCommunity != null &&
+                              postCreationState
+                                  .selectedCommunity!
+                                  .allowAnonymousPosts) &&
+                          postCreationState.selectedAudience != 'friends' ||
+                      (widget.parentPost != null &&
+                          widget.parentPost?.basePost.anonymousPost == true))
                     CustomSwitchTile(
-                      title: "${widget.isReply ? "Reply" : "Post"} anonymously",
+                      title:
+                          "${widget.parentPost != null ? "Reply" : "Post"} anonymously",
                       value: postCreationState.anonymousPost,
                       onChanged: (value) {
                         notifier.updateField('anonymousPost', value);
@@ -154,14 +141,14 @@ class _CreatePostState extends ConsumerState<CreatePost> {
                       radius: 0,
                     ),
 
-                  if (widget.isReply && widget.replyTo != null)
+                  if (widget.parentPost != null)
                     PostItem(
-                      post: widget.replyTo!,
+                      post: widget.parentPost!,
                       actionButtons: false,
                       divider: false,
                     ),
 
-                  PostInputArea(isReply: widget.isReply),
+                  PostInputArea(isReply: widget.parentPost != null),
                 ],
               ),
             ),
@@ -172,7 +159,7 @@ class _CreatePostState extends ConsumerState<CreatePost> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Audience button
-                if (!widget.isReply && widget.postToEdit == null)
+                if (widget.parentPost == null && widget.postToEdit == null)
                   AudienceSelector(),
 
                 // Action buttons

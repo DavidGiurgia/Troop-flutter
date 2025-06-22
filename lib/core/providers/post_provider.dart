@@ -1,34 +1,34 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zic_flutter/core/api/post_service.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 
 // Change from FamilyAsyncNotifier to AsyncNotifier
-class FriendsPostsNotifier extends AsyncNotifier<List<Post>> {
+class FriendsPostsNotifier extends AsyncNotifier<List<CompletePost>> {
   @override
-  Future<List<Post>> build() async {
-    final posts = await PostService.getUserPosts();
+  Future<List<CompletePost>> build() async {
+    final posts = await PostService.getFriendsFeed();
     //filter isFromCommunity posts
-    posts.removeWhere((post) => post.isFromCommunity);
+    posts.removeWhere((post) => post.basePost.communityId != null);
     // Sort posts by createdAt in descending order
-    posts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    posts.sort((a, b) => b.basePost.createdAt.compareTo(a.basePost.createdAt));
     return posts;
   }
 
   Future<void> refreshPosts() async {
     state = const AsyncLoading(); // Set to loading state
     state = await AsyncValue.guard(
-      () => PostService.getUserPosts(),
+      () => PostService.getFriendsFeed(),
     ); // Fetch and update
   }
 }
 
-final friendsPostsNotifier = AsyncNotifierProvider<FriendsPostsNotifier, List<Post>>(
+final friendsPostsNotifier = AsyncNotifierProvider<FriendsPostsNotifier, List<CompletePost>>(
   FriendsPostsNotifier.new,
 );
 
-class CreatorPostsNotifier extends FamilyAsyncNotifier<List<Post>, String> {
+class CreatorPostsNotifier extends FamilyAsyncNotifier<List<CompletePost>, String> {
   @override
-  Future<List<Post>> build(String userId) async {
+  Future<List<CompletePost>> build(String userId) async {
     try {
       final posts = await PostService.getCreatorPosts(userId);
       return posts;
@@ -39,13 +39,13 @@ class CreatorPostsNotifier extends FamilyAsyncNotifier<List<Post>, String> {
 }
 
 final creatorPostsProvider =
-    AsyncNotifierProviderFamily<CreatorPostsNotifier, List<Post>, String>(
+    AsyncNotifierProviderFamily<CreatorPostsNotifier, List<CompletePost>, String>(
       CreatorPostsNotifier.new,
     );
 
-class PostRepliesNotifier extends FamilyAsyncNotifier<List<Post>, String> {
+class PostRepliesNotifier extends FamilyAsyncNotifier<List<CompletePost>, String> {
   @override
-  Future<List<Post>> build(String postId) async {
+  Future<List<CompletePost>> build(String postId) async {
     try {
       final replies = await PostService.getPostReplies(postId);
       return replies;
@@ -56,11 +56,11 @@ class PostRepliesNotifier extends FamilyAsyncNotifier<List<Post>, String> {
 }
 
 final postRepliesProvider =
-    AsyncNotifierProviderFamily<PostRepliesNotifier, List<Post>, String>(
+    AsyncNotifierProviderFamily<PostRepliesNotifier, List<CompletePost>, String>(
       PostRepliesNotifier.new,
     );
 
-final postByIdProvider = FutureProvider.family<Post?, String>((
+final postByIdProvider = FutureProvider.family<CompletePost?, String>((
   ref,
   postId,
 ) async {

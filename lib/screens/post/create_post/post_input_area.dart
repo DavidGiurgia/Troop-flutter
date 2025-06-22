@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/providers/user_provider.dart';
 import 'package:zic_flutter/screens/post/create_post/post_content_area.dart';
 import 'package:zic_flutter/screens/post/create_post/post_create_state.dart';
@@ -36,9 +36,7 @@ class PostInputArea extends ConsumerWidget {
               PostAvatar(
                 user: user,
                 readonly: true,
-                post: Post.empty(
-                  anonymousPost: postCreationState.anonymousPost,
-                ),
+                post: CompletePost.empty(),
               ),
               const SizedBox(width: 10),
               Expanded(

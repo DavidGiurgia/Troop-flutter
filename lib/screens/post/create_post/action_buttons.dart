@@ -39,27 +39,49 @@ class ActionButtons extends ConsumerWidget {
                 onTap: () {
                   CustomToast.show(context, "Live shots comming soon!");
                 },
-                child: Icon(TablerIcons.camera, size: 28),
+                child: Icon(
+                  TablerIcons.camera,
+                  size: 28,
+                  color: AppTheme.foregroundColor(
+                    context,
+                  ).withValues(alpha: 0.5),
+                ),
               ),
             ),
           const SizedBox(width: 14),
           if (postCreationState.selectedPostType == 'text')
             IntrinsicWidth(
-              child: _buildActionButton(
-                context: context,
-                ref: ref,
-                icon: TablerIcons.link,
-                tab: 'link',
+              child: InkWell(
+                splashColor: Colors.transparent, // Elimină efectul de stropire
+                highlightColor: Colors.transparent,
+                onTap: () {
+                  CustomToast.show(context, "Link posts comming soon!");
+                },
+                child: Icon(
+                  TablerIcons.link,
+                  size: 28,
+                  color: AppTheme.foregroundColor(
+                    context,
+                  ).withValues(alpha: 0.5),
+                ),
               ),
             ),
           const SizedBox(width: 14),
           if (postCreationState.selectedPostType == 'text')
             IntrinsicWidth(
-              child: _buildActionButton(
-                context: context,
-                ref: ref,
-                icon: TablerIcons.list_numbers,
-                tab: 'poll',
+              child: InkWell(
+                splashColor: Colors.transparent, // Elimină efectul de stropire
+                highlightColor: Colors.transparent,
+                onTap: () {
+                  CustomToast.show(context, "Poll posts comming soon!");
+                },
+                child: Icon(
+                  TablerIcons.list_numbers,
+                  size: 28,
+                  color: AppTheme.foregroundColor(
+                    context,
+                  ).withValues(alpha: 0.5),
+                ),
               ),
             ),
           const SizedBox(width: 14),
@@ -71,7 +93,13 @@ class ActionButtons extends ConsumerWidget {
                 onTap: () {
                   CustomToast.show(context, "Audio posts comming soon!");
                 },
-                child: Icon(TablerIcons.microphone, size: 28),
+                child: Icon(
+                  TablerIcons.microphone,
+                  size: 28,
+                  color: AppTheme.foregroundColor(
+                    context,
+                  ).withValues(alpha: 0.5),
+                ),
               ),
             ),
           const SizedBox(width: 14),
@@ -83,7 +111,11 @@ class ActionButtons extends ConsumerWidget {
               onTap: () {
                 CustomToast.show(context, "Tags comming soon!");
               },
-              child: Icon(TablerIcons.at, size: 28),
+              child: Icon(
+                TablerIcons.at,
+                size: 28,
+                color: AppTheme.foregroundColor(context).withValues(alpha: 0.5),
+              ),
             ),
           ),
         ],
@@ -98,13 +130,16 @@ class ActionButtons extends ConsumerWidget {
     required String tab,
   }) {
     final notifier = ref.read(postCreationNotifierProvider.notifier);
+    final postCreationState = ref.watch(postCreationNotifierProvider);
 
     return InkWell(
       splashColor: Colors.transparent, // Elimină efectul de stropire
       highlightColor: Colors.transparent,
       onTap: () {
         // Handle action button tap
-        notifier.updateField('selectedPostType', tab);
+        if (postCreationState.selectedPostType != tab) {
+          notifier.updateField('selectedPostType', tab);
+        }
       },
       child: Icon(
         icon,

@@ -2,15 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zic_flutter/core/api/community_service.dart';
 import 'package:zic_flutter/core/api/post_service.dart';
 import 'package:zic_flutter/core/models/community.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 
-class CommunityPostsNotifier extends FamilyAsyncNotifier<List<Post>, String> {
+class CommunityPostsNotifier extends FamilyAsyncNotifier<List<CompletePost>, String> {
   @override
-  Future<List<Post>> build(String communityId) async {
+  Future<List<CompletePost>> build(String communityId) async {
     try {
       final posts = await PostService.getCommunityPosts(communityId);
       // Sortăm postările după data creării, de la cele mai recente la cele mai vechi
-      posts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      posts.sort((a, b) => b.basePost.createdAt.compareTo(a.basePost.createdAt));
       return posts;
     } catch (e, stackTrace) {
       return Future.error(e, stackTrace);
@@ -19,15 +19,15 @@ class CommunityPostsNotifier extends FamilyAsyncNotifier<List<Post>, String> {
 }
 
 final communityPostsProvider =
-    AsyncNotifierProviderFamily<CommunityPostsNotifier, List<Post>, String>(
+    AsyncNotifierProviderFamily<CommunityPostsNotifier, List<CompletePost>, String>(
       CommunityPostsNotifier.new,
     );
 
 /////////////////////////////////////////////
 
-class JoinedCommunitiesPostsNotifier extends AsyncNotifier<List<Post>> {
+class JoinedCommunitiesPostsNotifier extends AsyncNotifier<List<CompletePost>> {
   @override
-  Future<List<Post>> build() async {
+  Future<List<CompletePost>> build() async {
     try {
       // 1. Obținem lista de comunități în care userul este membru
       final communities = await ref.watch(joinedCommunitiesProvider.future);
@@ -42,14 +42,14 @@ class JoinedCommunitiesPostsNotifier extends AsyncNotifier<List<Post>> {
       
       // 4. Aplatizăm și sortăm
       return allPosts.expand((posts) => posts).toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        ..sort((a, b) => b.basePost.createdAt.compareTo(a.basePost.createdAt));
     } catch (e, stackTrace) {
       return Future.error(e, stackTrace);
     }
   }
 }
 
-final joinedCommunitiesPostsProvider = AsyncNotifierProvider<JoinedCommunitiesPostsNotifier, List<Post>>(
+final joinedCommunitiesPostsProvider = AsyncNotifierProvider<JoinedCommunitiesPostsNotifier, List<CompletePost>>(
   JoinedCommunitiesPostsNotifier.new,
 );
 

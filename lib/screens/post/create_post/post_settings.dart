@@ -97,13 +97,14 @@ class PostSettingsBottomSheet extends ConsumerWidget {
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
+                color:
+                    AppTheme.primaryColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12), // Colțuri rotunjite
               ),
-              child: Icon(icon, color: AppTheme.primaryColor),
+              child: const Icon(TablerIcons.users, size: 24),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -143,17 +144,28 @@ class PostSettingsBottomSheet extends ConsumerWidget {
         padding: const EdgeInsets.all(16.0),
         child: Row(
           children: [
+            // Avatarul comunității (patrat cu colturile rotunjite)
             Container(
-              width: 40,
-              height: 40,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
-                color: AppTheme.foregroundColor(context).withValues(alpha: 0.1),
-                shape: BoxShape.circle,
+                color:
+                    AppTheme.isDark(context)
+                        ? AppTheme.grey800
+                        : AppTheme.grey100,
+                borderRadius: BorderRadius.circular(12), // Colțuri rotunjite
+                image:
+                    community.bannerUrl.isNotEmpty
+                        ? DecorationImage(
+                          image: NetworkImage(community.bannerUrl),
+                          fit: BoxFit.cover,
+                        )
+                        : null,
               ),
-              child: Icon(
-                TablerIcons.users_group,
-                color: AppTheme.foregroundColor(context),
-              ),
+              child:
+                  community.bannerUrl.isEmpty
+                      ? const Icon(TablerIcons.users_group, size: 24)
+                      : null,
             ),
             const SizedBox(width: 16),
             Expanded(

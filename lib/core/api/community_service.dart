@@ -30,8 +30,8 @@ class CommunityService {
     bool onlyAdminsCanPost = false,
     bool allowAnonymousPosts = false,
     List<String> rules = const [],
-    String bannerUrl = '',
-    String bannerPublicId = '',
+    String? bannerUrl = '',
+    String? bannerPublicId = '',
   }) async {
     final url = Uri.parse('$baseUrl/communities');
     try {

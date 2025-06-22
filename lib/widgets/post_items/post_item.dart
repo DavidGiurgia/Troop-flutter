@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:zic_flutter/core/api/user.dart';
 import 'package:zic_flutter/core/app_theme.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/models/user.dart';
-import 'package:zic_flutter/core/providers/post_provider.dart';
-import 'package:zic_flutter/screens/post/replies_screen.dart';
 import 'package:zic_flutter/widgets/post_items/post_content.dart';
 
 class PostItem extends ConsumerWidget {
-  final Post post;
+  final CompletePost post;
   final bool profileLink;
   final bool actionButtons;
   final bool isParentPost;
@@ -32,112 +29,112 @@ class PostItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final userFuture = ref.watch(_userProvider(post.userId));
-    final parentPostAsync =
-        post.isReply && post.replyTo != null
-            ? ref.watch(postByIdProvider(post.replyTo!))
-            : null;
+    final authorFuture = ref.watch(_userProvider(post.basePost.authorId));
+    // final parentPostAsync =
+    //     post.basePost.parentId != null
+    //         ? ref.watch(postByIdProvider(post.basePost.parentId!))
+    //         : null;
 
-    return userFuture.when(
+    return authorFuture.when(
       loading: () => _buildLoadingState(context),
       error:
           (error, stack) => Center(child: Text('Error loading user: $error')),
       //data: (data) => _buildLoadingState(context),
-      data: (user) {
-        if (user == null) return const SizedBox.shrink();
+      data: (author) {
+        if (author == null) return const SizedBox.shrink();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (withParentLink && post.isReply && post.replyTo != null)
-              parentPostAsync != null
-                  ? parentPostAsync.when(
-                    loading:
-                        () => Padding(
-                          padding: const EdgeInsets.only(top: 8, left: 30),
-                          child: Row(
-                            children: [
-                              Icon(
-                                TablerIcons.arrow_back_up,
-                                size: 16,
-                                color: Colors.grey,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                "Reply to...",
-                                style: TextStyle(color: Colors.grey),
-                              ),
-                            ],
-                          ),
-                        ),
-                    error:
-                        (err, st) => Padding(
-                          padding: const EdgeInsets.only(top: 8, left: 20),
-                          child: Row(
-                            children: [
-                              Icon(
-                                TablerIcons.arrow_up,
-                                size: 16,
-                                color: Colors.grey,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                "Reply to unavailable post",
-                                style: TextStyle(color: Colors.grey),
-                                overflow: TextOverflow.clip,
-                              ),
-                            ],
-                          ),
-                        ),
-                    data:
-                        (parentPost) =>
-                            parentPost == null
-                                ? SizedBox.shrink()
-                                : InkWell(
-                                  splashColor: Colors.transparent,
-                                  highlightColor: Colors.transparent,
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder:
-                                            (context) => RepliesScreen(
-                                              parentPost: parentPost,
-                                            ),
-                                      ),
-                                    );
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 8,
-                                      left: 30,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          TablerIcons.arrow_back_up,
-                                          size: 16,
-                                          color: Colors.grey,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            overflow: TextOverflow.ellipsis,
-                                            "Reply to ${parentPost.content.isEmpty ? "a ${parentPost.type.name} post" : parentPost.content}",
-                                            style: TextStyle(
-                                              color: Colors.grey,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                  )
-                  : SizedBox.shrink(),
+            // if (withParentLink && post.isReply && post.replyTo != null)
+            //   parentPostAsync != null
+            //       ? parentPostAsync.when(
+            //         loading:
+            //             () => Padding(
+            //               padding: const EdgeInsets.only(top: 8, left: 30),
+            //               child: Row(
+            //                 children: [
+            //                   Icon(
+            //                     TablerIcons.arrow_back_up,
+            //                     size: 16,
+            //                     color: Colors.grey,
+            //                   ),
+            //                   const SizedBox(width: 8),
+            //                   Text(
+            //                     "Reply to...",
+            //                     style: TextStyle(color: Colors.grey),
+            //                   ),
+            //                 ],
+            //               ),
+            //             ),
+            //         error:
+            //             (err, st) => Padding(
+            //               padding: const EdgeInsets.only(top: 8, left: 20),
+            //               child: Row(
+            //                 children: [
+            //                   Icon(
+            //                     TablerIcons.arrow_up,
+            //                     size: 16,
+            //                     color: Colors.grey,
+            //                   ),
+            //                   const SizedBox(width: 8),
+            //                   Text(
+            //                     "Reply to unavailable post",
+            //                     style: TextStyle(color: Colors.grey),
+            //                     overflow: TextOverflow.clip,
+            //                   ),
+            //                 ],
+            //               ),
+            //             ),
+            //         data:
+            //             (parentPost) =>
+            //                 parentPost == null
+            //                     ? SizedBox.shrink()
+            //                     : InkWell(
+            //                       splashColor: Colors.transparent,
+            //                       highlightColor: Colors.transparent,
+            //                       onTap: () {
+            //                         Navigator.push(
+            //                           context,
+            //                           MaterialPageRoute(
+            //                             builder:
+            //                                 (context) => RepliesScreen(
+            //                                   parentPost: parentPost,
+            //                                 ),
+            //                           ),
+            //                         );
+            //                       },
+            //                       child: Padding(
+            //                         padding: const EdgeInsets.only(
+            //                           top: 8,
+            //                           left: 30,
+            //                         ),
+            //                         child: Row(
+            //                           children: [
+            //                             Icon(
+            //                               TablerIcons.arrow_back_up,
+            //                               size: 16,
+            //                               color: Colors.grey,
+            //                             ),
+            //                             const SizedBox(width: 8),
+            //                             Expanded(
+            //                               child: Text(
+            //                                 overflow: TextOverflow.ellipsis,
+            //                                 "Reply to ${parentPost.content.isEmpty ? "a ${parentPost.type.name} post" : parentPost.content}",
+            //                                 style: TextStyle(
+            //                                   color: Colors.grey,
+            //                                 ),
+            //                               ),
+            //                             ),
+            //                           ],
+            //                         ),
+            //                       ),
+            //                     ),
+            //       )
+            //       : SizedBox.shrink(),
 
             PostContent(
               post: post,
-              user: user,
+              author: author,
               profileLink: profileLink,
               actionButtons: actionButtons,
               isParentPost: isParentPost,

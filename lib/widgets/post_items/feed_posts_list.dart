@@ -39,7 +39,7 @@ class FeedPostsList extends ConsumerWidget {
                 // Combinăm postările și le sortăm cronologic
                 final combinedPosts = [...friendsPosts, ...communityPosts];
                 combinedPosts.sort(
-                  (a, b) => b.createdAt.compareTo(a.createdAt),
+                  (a, b) => b.basePost.createdAt.compareTo(a.basePost.createdAt),
                 );
 
                 if (combinedPosts.isNotEmpty) {

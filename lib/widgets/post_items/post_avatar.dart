@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_advanced_avatar/flutter_advanced_avatar.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:zic_flutter/core/app_theme.dart';
-import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/models/user.dart';
 import 'package:zic_flutter/screens/shared/user_profile_screen.dart';
 
 class PostAvatar extends StatelessWidget {
-  final Post? post;
+  final CompletePost? post;
   final User user;
   final bool readonly;
 
@@ -24,7 +24,7 @@ class PostAvatar extends StatelessWidget {
       width: 38,
       height: 38,
       child:
-          (post != null && post!.anonymousPost)
+          (post != null && post!.basePost.anonymousPost)
               ? _buildAnonymousAvatar(context)
               : _buildUserAvatar(context),
     );

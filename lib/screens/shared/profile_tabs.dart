@@ -56,21 +56,20 @@ class _PostsTabView extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text('Error: $error')),
         data: (posts) {
-          posts = posts.where((post) => !post.isFromCommunity).toList();
+          posts = posts.where((post) => post.basePost.communityId == null).toList();
           // Filter posts based on showMedia and showReplies flags
           final filteredPosts =
               posts.where((post) {
                 if (showMedia) {
-                  return post.type == PostType.media && !post.isReply;
+                  return post.basePost.type == PostType.media && post.basePost.parentId == null;
                 } else if (showReplies) {
-                  return post.isReply;
+                  return post.basePost.parentId != null;
                 } else {
-                  return !post
-                      .isReply; // Show only original posts in "Posts" tab
+                  return post.basePost.parentId == null; // Show only original posts in "Posts" tab
                 }
               }).toList();
 
-          filteredPosts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          filteredPosts.sort((a, b) => b.basePost.createdAt.compareTo(a.basePost.createdAt));
 
           if (filteredPosts.isEmpty) {
             String message = "No posts yet";

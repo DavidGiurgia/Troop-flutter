@@ -1,168 +1,115 @@
-// Enum pentru tipurile de postări
-import 'package:zic_flutter/core/models/link.dart';
-import 'package:zic_flutter/core/models/media_post.dart';
-import 'package:zic_flutter/core/models/poll.dart';
-
-enum PostType { text, link, poll, media }
-
-final postTypeMap = {
-  'text': PostType.text,
-  'link': PostType.link,
-  'poll': PostType.poll,
-  'media': PostType.media,
-};
+enum PostType { text, media, link, poll }
 
 class Post {
-  String? id;
-  String userId;
-  bool isReply;
-  String? replyTo;
-  bool isFromCommunity;
-  String? communityId;
-  String content;
-  PostType type;
-  bool anonymousPost;
-  List<String> mentions;
+  final String id;
+  final String authorId;
+  final PostType type;
+  final String? caption;
+  final String? rootId;
+  final String? parentId;
+  final String? communityId;
+  final bool anonymousPost;
+  final List<String> mentions;
   final DateTime createdAt;
   final DateTime updatedAt;
-  DateTime? expiresAt;
 
   Post({
     required this.id,
-    required this.userId,
-    this.isReply = false,
-    this.replyTo,
-    this.isFromCommunity = false,
-    this.communityId,
-    required this.content,
+    required this.authorId,
     required this.type,
+    this.caption,
+    this.rootId,
+    this.parentId,
+    this.communityId,
     this.anonymousPost = false,
     this.mentions = const [],
     required this.createdAt,
     required this.updatedAt,
-    this.expiresAt,
   });
 
-  // Convertire din JSON
   factory Post.fromJson(Map<String, dynamic> json) {
-    final idValue = json['_id']?.toString() ?? json['id']?.toString() ?? '';
-    switch (json['type']) {
-      case 'link':
-        return LinkPost.fromJson(json);
-      case 'poll':
-        return PollPost.fromJson(json);
-      case 'media':
-        return MediaPost.fromJson(json);
-      default:
-        return Post(
-          id: idValue,
-          userId: json['userId'],
-          isReply: json['isReply'] ?? false,
-          replyTo: json['replyTo'],
-          isFromCommunity: json['isFromCommunity'] ?? false,
-          communityId: json['communityId'],
-          content: json['content'],
-          type: PostType.values.byName(json['type']),
-          anonymousPost: json['anonymousPost'] ?? false,
-          mentions: List<String>.from(json['mentions'] ?? []),
-          createdAt:
-              DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
-          updatedAt:
-              DateTime.tryParse(json['updatedAt'] ?? '') ?? DateTime.now(),
-          expiresAt:
-              json['expiresAt'] != null
-                  ? DateTime.parse(json['expiresAt'])
-                  : null,
-        );
+    try {
+      // Handle field name differences
+      final authorId = json['author'] ?? json['userId'];
+      final caption = json['caption'] ?? json['content'];
+
+      return Post(
+        id: _parseId(json['_id']),
+        authorId: _parseId(authorId),
+        type: _parsePostType(json['type']),
+        caption: caption,
+        rootId: _parseOptionalId(json['rootId']),
+        parentId: _parseOptionalId(json['parentId']),
+        communityId: _parseOptionalId(json['communityId']),
+        anonymousPost: json['anonymousPost'] ?? false,
+        mentions: _parseIdList(json['mentions']),
+        createdAt: DateTime.parse(json['createdAt']),
+        updatedAt: DateTime.parse(json['updatedAt']),
+      );
+    } catch (e) {
+      print('Error parsing Post from JSON: $e');
+      print('Problematic JSON: $json');
+      rethrow;
     }
   }
 
-  Map<String, dynamic> toCreateJson() {
-    return {
-      'isReply': isReply,
-      'replyTo': replyTo,
-      'isFromCommunity': isFromCommunity,
-      'communityId': communityId,
-      'content': content,
-      'type': type.name.toLowerCase(),
-      'anonymousPost': anonymousPost,
-      'mentions': mentions,
-    };
+  static String _parseId(dynamic id) {
+    if (id == null) throw FormatException('Required ID is null');
+    return id.toString();
   }
 
-  // Convertire în JSON
+  static String? _parseOptionalId(dynamic id) {
+    if (id == null) return null;
+    return id.toString();
+  }
+
+  static List<String> _parseIdList(dynamic ids) {
+    if (ids == null) return [];
+    if (ids is! List) return [];
+    return ids.map((id) => id.toString()).toList();
+  }
+
+  static PostType _parsePostType(String type) {
+    try {
+      return PostType.values.firstWhere(
+        (e) => e.toString().split('.').last == type,
+        orElse: () => PostType.text, // default
+      );
+    } catch (e) {
+      return PostType.text; // fallback to text if parsing fails
+    }
+  }
+
   Map<String, dynamic> toJson() {
     return {
       '_id': id,
-      'userId': userId,
-      'isReply': isReply,
-      'replyTo': replyTo,
-      'isFromCommunity': isFromCommunity,
+      'author': authorId,
+      'type': type.name,
+      'caption': caption,
+      'rootId': rootId,
+      'parentId': parentId,
       'communityId': communityId,
-      'content': content,
-      'type': type.name.toLowerCase(),
       'anonymousPost': anonymousPost,
       'mentions': mentions,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
-      'expiresAt': expiresAt?.toIso8601String(),
     };
   }
 
-  //copyWith
-  Post copyWith({
-    String? id,
-    String? userId,
-    bool? isReply,
-    String? replyTo,
-    bool? isFromCommunity,
-    String? communityId,
-    String? content,
-    PostType? type,
-    bool? anonymousPost,
-    List<String>? mentions,
-    List<String>? audience,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-    DateTime? expiresAt,
-  }) {
-    return Post(
-      id: id ?? this.id,
-      userId: userId ?? this.userId,
-      isReply: isReply ?? this.isReply,
-      replyTo: replyTo ?? this.replyTo,
-      isFromCommunity: isFromCommunity ?? this.isFromCommunity,
-      communityId: communityId ?? this.communityId,
-      content: content ?? this.content,
-      type: type ?? this.type,
-      anonymousPost: anonymousPost ?? this.anonymousPost,
-      mentions: mentions ?? this.mentions,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      expiresAt: expiresAt ?? this.expiresAt,
-    );
-  }
-
-  //empty model
-  static Post empty({anonymousPost = false}) {
+  // empty
+  factory Post.empty({bool anonymousPost = false, String? authorId}) {
     return Post(
       id: '',
-      userId: '',
-      isReply: false,
-      replyTo: null,
-      isFromCommunity: false,
-      communityId: null,
-      content: '',
+      authorId: authorId ?? '',
       type: PostType.text,
+      caption: null,
+      rootId: null,
+      parentId: null,
+      communityId: null,
       anonymousPost: anonymousPost,
       mentions: [],
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
-  }
-
-  @override
-  String toString() {
-    return 'Post{id: $id, userId: $userId, isReply: $isReply, replyTo: $replyTo, isFromCommunity: $isFromCommunity, communityId: $communityId content: $content, type: $type, anonymousPost: $anonymousPost, mentions: $mentions, createdAt: $createdAt, updatedAt: $updatedAt, expiresAt: $expiresAt}';
   }
 }

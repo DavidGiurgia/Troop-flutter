@@ -94,8 +94,8 @@ class CommunityNotifier extends StateNotifier<CommunityState> {
     bool onlyAdminsCanPost = false,
     bool allowAnonymousPosts = false,
     List<String> rules = const [],
-    String bannerUrl = '',
-    String bannerPublicId = '',
+    String? bannerUrl = '',
+    String? bannerPublicId = '',
   }) async {
     try {
       state = state.copyWith(isLoading: true, error: null);

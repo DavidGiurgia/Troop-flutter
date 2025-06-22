@@ -1,17 +1,14 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:validators/validators.dart';
 import 'package:zic_flutter/core/api/community_service.dart';
 import 'package:zic_flutter/core/api/post_service.dart';
+import 'package:zic_flutter/core/dto/create_post_dto.dart';
 import 'package:zic_flutter/core/models/community.dart';
-import 'package:zic_flutter/core/models/link.dart';
+import 'package:zic_flutter/core/models/complete_post.dart';
 import 'package:zic_flutter/core/models/media_post.dart';
-import 'package:zic_flutter/core/models/poll.dart';
 import 'package:zic_flutter/core/models/post.dart';
-import 'package:zic_flutter/core/providers/post_provider.dart';
 import 'package:zic_flutter/core/providers/user_provider.dart';
-import 'package:zic_flutter/core/services/cloudinaryService.dart';
 import 'package:zic_flutter/screens/post/create_post/post_create_state.dart'; // Importă noua stare
 import 'package:zic_flutter/screens/shared/custom_toast.dart';
 
@@ -22,7 +19,7 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
 
   /// Cheamă asta la initState din widget!
   void initialize({
-    Post? postToEdit,
+    CompletePost? postToEdit,
     String initialAudience = "friends",
   }) async {
     // Resetează complet starea și dispune tot
@@ -30,66 +27,93 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
     state = PostCreationState.initial();
 
     if (postToEdit != null) {
-      // Setezi starea pentru editare
       await _setFromExistingPost(postToEdit, initialAudience);
     } else {
-      // Setezi starea pentru creare nouă
       state = state.copyWith(
         selectedAudience: initialAudience,
         anonymousPost: false,
       );
-      // Dacă nu e "friends", încarcă detaliile comunității
       if (initialAudience != "friends") {
         fetchCommunityDetails(initialAudience);
       }
     }
   }
 
-  Future<void> _setFromExistingPost(Post post, String audience) async {
-    // (creezi controllere noi, populate cu datele post-ului)
-    final textController = TextEditingController(text: post.content);
+  Future<void> _setFromExistingPost(CompletePost post, String audience) async {
+    final textController = TextEditingController(text: post.basePost.caption);
     final focusNode = FocusNode();
     TextEditingController urlController = TextEditingController();
     List<TextEditingController> optionControllers = [];
-    List<File> images = [];
+    List<MediaFile> mediaFiles = [];
 
-    String postType = post.type.name;
-    bool anonymous = post.anonymousPost;
+    // Prelucrare în funcție de tipul postării
+    switch (post.basePost.type) {
+      case PostType.text:
+        break;
 
-    if (post is LinkPost) {
-      urlController.text = post.url;
-    } else if (post is PollPost) {
-      optionControllers =
-          post.options.map((o) => TextEditingController(text: o.text)).toList();
-      while (optionControllers.length < 2) {
-        optionControllers.add(TextEditingController());
-      }
+      case PostType.link:
+        if (post.linkPost != null) {
+          urlController.text = post.linkPost!.url;
+        }
+        break;
+
+      case PostType.poll:
+        if (post.pollPost != null) {
+          optionControllers =
+              post.pollPost!.options
+                  .map((o) => TextEditingController(text: o.text))
+                  .toList();
+        }
+        // Asigură-te că avem minim 2 opțiuni
+        while (optionControllers.length < 2) {
+          optionControllers.add(TextEditingController());
+        }
+        break;
+
+      case PostType.media:
+        if (post.mediaPost != null) {
+          mediaFiles =
+              post.mediaPost!.items
+                  .map(
+                    (item) => MediaFile(
+                      url: item.url,
+                      publicId: item.publicId,
+                      type:
+                          item.type == 'video'
+                              ? MediaType.video
+                              : MediaType.image,
+                      isNew: false, // Existing files aren't new
+                    ),
+                  )
+                  .toList();
+        }
+        break;
     }
-    // Pentru media: aici ar trebui să preîncarci imaginile dacă îți trebuie.
-
-    String audienceId =
-        post.isFromCommunity && post.communityId != null
-            ? post.communityId!
-            : audience;
 
     state = state.copyWith(
       textController: textController,
       textFocusNode: focusNode,
       urlController: urlController,
       optionControllers:
-          optionControllers.isEmpty
-              ? [TextEditingController(), TextEditingController()]
-              : optionControllers,
-      images: images,
-      selectedPostType: postType,
-      selectedAudience: audienceId,
-      anonymousPost: anonymous,
-      isLoading: false,
-      validationMessage: null,
-      isValid: false,
+          optionControllers.isNotEmpty
+              ? optionControllers
+              : [TextEditingController(), TextEditingController()],
+      mediaFiles: mediaFiles,
+      selectedPostType: post.basePost.type.name,
+      selectedAudience: post.basePost.communityId ?? audience,
+      anonymousPost: post.basePost.anonymousPost,
+      editingPostId: post.basePost.id,
+      parentPost: post,
+      primaryMediaType:
+          post.basePost.type == PostType.media
+              ? (post.mediaPost?.items.any((i) => i.type == 'video') ?? false)
+                  ? MediaType.video
+                  : MediaType.image
+              : null,
     );
-    if (post.isFromCommunity && post.communityId != null) {
-      await fetchCommunityDetails(post.communityId!);
+
+    if (post.basePost.communityId != null) {
+      await fetchCommunityDetails(post.basePost.communityId!);
     }
   }
 
@@ -164,31 +188,12 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
     } else if (state.selectedPostType == 'link') {
       state.urlController.dispose(); // Dispose the old URL controller
     }
-    // No explicit dispose needed for File objects, GC handles them when list cleared.
-
-    // Reset contents based on the new type
-    TextEditingController newUrlController =
-        TextEditingController(); // Always create a new one, dispose if not used
-
-    List<TextEditingController> newOptionControllers =
-        []; // Always create empty, then fill if poll
-    List<File> newImages = []; // Always create empty, then fill if media
-
-    if (newType == 'poll') {
-      newOptionControllers = [TextEditingController(), TextEditingController()];
-    } else if (newType == 'media') {
-      // If moving to media, you might keep existing images if you want to allow adding more
-      //newImages = List.from(state.images);
-    } else if (newType == 'link') {
-      newUrlController = TextEditingController();
-    }
 
     state = state.copyWith(
       selectedPostType: newType,
-      urlController: newUrlController,
-      optionControllers: newOptionControllers,
-      images: newImages,
-      // Keep textController as is, as it's common across types
+      urlController: TextEditingController(),
+      optionControllers: [],
+      mediaFiles: [],
       isValid: false, // Reset validity
       validationMessage: null, // Clear validation messages on type change
     );
@@ -227,24 +232,35 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
     }
   }
 
-  /// Adds new image files to the media post.
-  void addImages(List<File> newFiles) {
-    if (state.images.length + newFiles.length > 4) {
+  // Add support for both images and videos
+  void addMediaFiles(List<MediaFile> files) {
+    if (state.mediaFiles.length + files.length > 10) {
       return;
     }
-    // Create a NEW list by adding new files to existing ones
-    final updatedImages = List<File>.from(state.images)..addAll(newFiles);
-    state = state.copyWith(images: updatedImages);
+
+    state = state.copyWith(
+      mediaFiles: [...state.mediaFiles, ...files],
+      primaryMediaType:
+          files.any((f) => f.type == MediaType.video) ||
+                  state.primaryMediaType == MediaType.video
+              ? MediaType.video
+              : MediaType.image,
+    );
+
     validatePost();
   }
 
-  /// Removes an image from the media post.
-  void removeImage(int index) {
-    if (index >= 0 && index < state.images.length) {
-      // No explicit dispose needed for File objects.
-      // Create a NEW list by removing the item
-      final updatedImages = List<File>.from(state.images)..removeAt(index);
-      state = state.copyWith(images: updatedImages);
+  void removeMediaFile(int index) {
+    if (index >= 0 && index < state.mediaFiles.length) {
+      final updatedFiles = List<MediaFile>.from(state.mediaFiles)
+        ..removeAt(index);
+      state = state.copyWith(
+        mediaFiles: updatedFiles,
+        primaryMediaType:
+            updatedFiles.any((f) => f.type == MediaType.video)
+                ? MediaType.video
+                : MediaType.image,
+      );
       validatePost();
     }
   }
@@ -305,8 +321,12 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
           }
           break;
         case 'media':
-          if (state.images.isEmpty) {
-            message = "Please select at least one image.";
+          if (state.mediaFiles.isEmpty) {
+            message = "Please select at least one media file.";
+            currentIsValid = false;
+          } else if (state.primaryMediaType == MediaType.video &&
+              state.mediaFiles.length > 1) {
+            message = "You can only upload one video at a time.";
             currentIsValid = false;
           }
           break;
@@ -316,7 +336,6 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
       }
     }
 
-    // Actualizează starea doar dacă isValid sau validationMessage s-au schimbat
     if (currentIsValid != state.isValid || message != state.validationMessage) {
       state = state.copyWith(
         isValid: currentIsValid,
@@ -343,294 +362,111 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
     validatePost();
   }
 
-  Future<void> createPost({
-    required BuildContext context,
-    bool isReply = false,
-    Post? replyTo,
-  }) async {
-    validatePost(); // Validează înainte de a încerca crearea
+  Future<void> submitPost({required BuildContext context}) async {
     if (!state.isValid) {
-      CustomToast.show(
-        context,
-        state.validationMessage ?? 'Please fill in all required fields.',
-      );
+      CustomToast.show(context, state.validationMessage ?? 'Invalid post data');
       return;
     }
 
-    state = state.copyWith(
-      isLoading: true,
-      validationMessage: null,
-    ); // Curăță mesajul de validare la începerea operației
+    state = state.copyWith(isLoading: true);
 
-    final user = _ref.read(userProvider).value;
-    if (user == null) {
-      CustomToast.show(context, 'Please login to create a post');
-      state = state.copyWith(isLoading: false);
-      return;
-    }
-
-    Post newPost;
     try {
-      switch (state.selectedPostType) {
-        case 'link':
-          newPost = LinkPost(
-            id: '',
-            userId: user.id,
-            isReply: isReply,
-            replyTo: replyTo?.id,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.link,
-            url: state.urlController.text.trim(),
-            anonymousPost: state.anonymousPost,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-            mentions: [],
-          );
-          break;
-        case 'poll':
-          newPost = PollPost(
-            id: '',
-            userId: user.id,
-            isReply: isReply,
-            replyTo: replyTo?.id,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.poll,
-            options:
-                state.optionControllers
-                    .map(
-                      (controller) =>
-                          PollOption(text: controller.text.trim(), votes: 0),
-                    )
-                    .toList(),
-            anonymousPost: state.anonymousPost,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-            mentions: [],
-          );
-          break;
-        case 'media':
-          List<MediaItem> mediaItems = [];
-          for (File file in state.images) {
-            var response = await CloudinaryService.uploadFile(file);
-            if (response != null) {
-              mediaItems.add(
-                MediaItem(
-                  url: response['fileUrl'],
-                  publicId: response['publicId'],
-                ),
-              );
-            } else {
-              state = state.copyWith(
-                isLoading: false,
-                validationMessage: 'Failed to upload media file.',
-                isValid: false,
-              );
-              CustomToast.show(context, 'Failed to upload media file.');
-              return;
-            }
-          }
-          newPost = MediaPost(
-            id: '',
-            userId: user.id,
-            isReply: isReply,
-            replyTo: replyTo?.id,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.media,
-            media: mediaItems,
-            anonymousPost: state.anonymousPost,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-            mentions: [],
-          );
-          break;
-        default: // Text post
-          newPost = Post(
-            id: '',
-            userId: user.id,
-            isReply: isReply,
-            replyTo: replyTo?.id,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.text,
-            anonymousPost: state.anonymousPost,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-            mentions: [],
-          );
-      }
-
-      await PostService.createPost(newPost);
-      _ref.invalidate(friendsPostsNotifier);
-      if (isReply && replyTo != null) {
-        _ref.invalidate(postRepliesProvider(replyTo.id!));
+      if (state.editingPostId != null) {
+        await _updateExistingPost(context);
+      } else {
+        await _createNewPost(context);
       }
 
       resetPostData();
-    } catch (error) {
-      print('Error creating post: $error');
+      CustomToast.show(
+        context,
+        'Post successfully ${state.editingPostId != null ? 'updated' : 'created'}',
+      );
+    } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        validationMessage: 'Error creating post: $error',
-        isValid: false,
+        validationMessage: 'Error: ${e.toString()}',
       );
-      CustomToast.show(context, 'Error creating post: $error');
+      CustomToast.show(
+        context,
+        'Failed to ${state.editingPostId != null ? 'update' : 'create'} post',
+      );
     } finally {
       state = state.copyWith(isLoading: false);
     }
   }
 
-  Future<void> updatePost({
-    required BuildContext context,
-    required String postId,
-  }) async {
-    validatePost();
-    if (!state.isValid) {
-      CustomToast.show(
-        context,
-        state.validationMessage ?? 'Please fill in all required fields.',
-      );
-      return;
-    }
+  Future<void> _createNewPost(BuildContext context) async {
+    final createDto = CreatePostDto(
+      authorId: _ref.read(userProvider).value!.id,
+      type: PostType.values.firstWhere(
+        (e) => e.name == state.selectedPostType,
+        orElse: () => PostType.text,
+      ),
+      caption: state.textController.text.trim(),
+      parentId: state.parentPost?.basePost.id,
+      rootId: state.editingPostId,
+      communityId:
+          state.selectedAudience != 'friends' ? state.selectedAudience : null,
+      anonymousPost: state.anonymousPost,
+      specificData: _getSpecificData(),
+    );
 
-    state = state.copyWith(isLoading: true, validationMessage: null);
-    final existingPost = await PostService.getPostById(
-      postId,
-    ); // Fetch existing post to preserve unchangeable fields
+    await PostService.createPost(createDto);
+  }
 
-    Post updatedPost;
-    try {
-      switch (state.selectedPostType) {
-        case 'link':
-          updatedPost = LinkPost(
-            id: postId,
-            userId: existingPost.userId,
-            isReply: existingPost.isReply,
-            replyTo: existingPost.replyTo,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.link,
-            url: state.urlController.text.trim(),
-            anonymousPost: state.anonymousPost,
-            createdAt: existingPost.createdAt,
-            updatedAt: DateTime.now(),
-            mentions: existingPost.mentions,
-          );
-          break;
-        case 'poll':
-          updatedPost = PollPost(
-            id: postId,
-            userId: existingPost.userId,
-            isReply: existingPost.isReply,
-            replyTo: existingPost.replyTo,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.poll,
-            options:
-                state.optionControllers
-                    .map(
-                      (controller) =>
-                          PollOption(text: controller.text.trim(), votes: 0),
-                    ) // Votes might need to be preserved if editing options
-                    .toList(),
-            anonymousPost: state.anonymousPost,
-            createdAt: existingPost.createdAt,
-            updatedAt: DateTime.now(),
-            mentions: existingPost.mentions,
-          );
-          break;
-        case 'media':
-          List<MediaItem> mediaItems = [];
-          // Aici este partea complexă: trebuie să gestionezi media existentă și media nouă.
-          // O soluție simplificată ar fi să reîncarci toate imaginile.
-          // O soluție robustă ar urmări ce imagini sunt noi vs. cele vechi.
-          for (File file in state.images) {
-            // Presupunem că File-urile sunt imagini noi care trebuie încărcate
-            // Dacă ai URL-uri de la imagini existente, ar trebui să le adaugi direct în mediaItems
-            var response = await CloudinaryService.uploadFile(file);
-            if (response != null) {
-              mediaItems.add(
-                MediaItem(
-                  url: response['fileUrl'],
-                  publicId: response['publicId'],
-                ),
-              );
-            } else {
-              state = state.copyWith(
-                isLoading: false,
-                validationMessage: 'Failed to upload new media file.',
-                isValid: false,
-              );
-              CustomToast.show(context, 'Failed to upload new media file.');
-              return;
-            }
-          }
-          // Dacă existingPost avea media, ar trebui să o adaugi aici, filtrând duplicările.
-          // Pentru simplitate, aici doar înlocuim cu imaginile noi selectate.
-          updatedPost = MediaPost(
-            id: postId,
-            userId: existingPost.userId,
-            isReply: existingPost.isReply,
-            replyTo: existingPost.replyTo,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.media,
-            media: mediaItems, // Aceasta va înlocui media existentă.
-            anonymousPost: state.anonymousPost,
-            createdAt: existingPost.createdAt,
-            updatedAt: DateTime.now(),
-            mentions: existingPost.mentions,
-          );
-          break;
-        default: // Text post
-          updatedPost = Post(
-            id: postId,
-            userId: existingPost.userId,
-            isReply: existingPost.isReply,
-            replyTo: existingPost.replyTo,
-            isFromCommunity: state.selectedAudience != "friends",
-            communityId: state.selectedCommunity?.id,
-            content: state.textController.text.trim(),
-            type: PostType.text,
-            anonymousPost: state.anonymousPost,
-            createdAt: existingPost.createdAt,
-            updatedAt: DateTime.now(),
-            mentions: existingPost.mentions,
-          );
-      }
+  Future<void> _updateExistingPost(BuildContext context) async {
+    final updateDto = UpdatePostDto(
+      caption: state.textController.text.trim(),
+      anonymousPost: state.anonymousPost,
+      specificData: _getSpecificData(),
+    );
 
-      await PostService.updatePost(updatedPost.id!, updatedPost);
-      _ref.invalidate(
-        friendsPostsNotifier,
-      ); // Invalidează lista de postări a prietenilor
-      if (existingPost.isReply && existingPost.replyTo != null) {
-        _ref.invalidate(
-          postRepliesProvider(existingPost.replyTo!),
-        ); // Invalidează răspunsurile
-      }
+    await PostService.updatePost(state.editingPostId!, updateDto);
+  }
 
-      state = state.copyWith(
-        isLoading: false,
-        validationMessage: null,
-        isValid: true,
-      );
-      // Navigarea înapoi se va face din UI
-    } catch (error) {
-      state = state.copyWith(
-        isLoading: false,
-        validationMessage: 'Error updating post: $error',
-        isValid: false,
-      );
-      CustomToast.show(context, 'Error updating post: $error');
+  dynamic _getSpecificData() {
+    switch (state.selectedPostType) {
+      case 'media':
+        // For new posts, return files to upload
+        if (state.editingPostId == null) {
+          return state.mediaFiles
+              .where((file) => file.isNew)
+              .map((file) => file.file!.path)
+              .toList();
+        }
+        // For editing posts, return the full media list
+        return state.mediaFiles
+            .map(
+              (file) => {
+                if (file.isNew)
+                  {
+                    // New file to upload
+                    'file': file.file!.path,
+                    'type': file.type.name,
+                  }
+                else
+                  {
+                    // Existing file
+                    'url': file.url,
+                    'publicId': file.publicId,
+                    'type': file.type.name,
+                  },
+              },
+            )
+            .toList();
+
+      case 'poll':
+        return state.optionControllers
+            .where((c) => c.text.trim().isNotEmpty)
+            .map((c) => c.text.trim())
+            .toList();
+
+      case 'link':
+        return state.urlController.text.trim();
+
+      default:
+        return null;
     }
   }
 
@@ -644,7 +480,7 @@ class PostCreationNotifier extends StateNotifier<PostCreationState> {
       textFocusNode: FocusNode(),
       urlController: TextEditingController(),
       optionControllers: [TextEditingController(), TextEditingController()],
-      images: [],
+      mediaFiles: [],
       selectedPostType: 'text',
       selectedAudience: 'friends',
       anonymousPost: false,

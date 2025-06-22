@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:zic_flutter/core/app_theme.dart';
 import 'package:zic_flutter/core/providers/community_provider.dart';
 import 'package:zic_flutter/core/services/cloudinaryService.dart';
+import 'package:zic_flutter/screens/shared/custom_toast.dart';
 
 enum _CreationState { idle, uploading, creating, success, error }
 
@@ -99,22 +100,24 @@ class _CreateCommunityState extends ConsumerState<CreateCommunity> {
             onlyAdminsCanPost: _onlyAdminsCanPost,
             allowAnonymousPosts: _allowAnonymousPosts,
             rules: _rules,
-            bannerUrl: bannerUrl!,
-            bannerPublicId: bannerPublicId!,
+            bannerUrl:  bannerUrl,
+            bannerPublicId: bannerPublicId,
           );
 
       setState(() => _creationState = _CreationState.success);
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Community created successfully!')),
+        CustomToast.show(
+          context,
+          'Community created successfully!',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error creating community: ${e.toString()}')),
+        CustomToast.show(
+          context,
+          'Error creating community: ${e.toString()}',
         );
         setState(() => _creationState = _CreationState.error);
       }
