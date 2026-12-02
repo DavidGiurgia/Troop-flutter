@@ -1,94 +1,122 @@
+import 'package:zic_flutter/core/models/json.dart';
+import 'package:zic_flutter/core/models/user.dart';
+
 enum NotificationType {
-  friendRequest,
-  friendRequestAccepted,
-  chatInvitation,
-  reply,
-  mention,
+  friendRequest('friend_request'),
+  friendAccepted('friend_accepted'),
+  postReply('post_reply'),
+  postLike('post_like'),
+  postMention('post_mention'),
+  communityJoinRequest('community_join_request'),
+  communityRequestAccepted('community_request_accepted'),
+  communityInvite('community_invite'),
+  roomInvite('room_invite'),
+  unknown('unknown');
+
+  final String value;
+  const NotificationType(this.value);
+
+  static NotificationType parse(dynamic v) => NotificationType.values
+      .firstWhere((t) => t.value == v, orElse: () => unknown);
 }
 
-class NotificationModel {
+class NotificationPostRef {
   final String id;
-  final String senderId;
-  final String receiverId;
-  final NotificationType type;
-  final Map<String, dynamic> data;
-  final bool read;
-  final bool archived;
-  final DateTime createdAt;
-  final DateTime updatedAt;
+  final String caption;
 
-  NotificationModel({
+  const NotificationPostRef(this.id, this.caption);
+
+  factory NotificationPostRef.fromJson(Json json) => NotificationPostRef(
+    json['id'] as String,
+    json['caption'] as String? ?? '',
+  );
+}
+
+class NotificationCommunityRef {
+  final String id;
+  final String name;
+  final String? bannerUrl;
+
+  const NotificationCommunityRef(this.id, this.name, this.bannerUrl);
+
+  factory NotificationCommunityRef.fromJson(Json json) =>
+      NotificationCommunityRef(
+        json['id'] as String,
+        json['name'] as String? ?? '',
+        json['bannerUrl'] as String?,
+      );
+}
+
+class NotificationRoomRef {
+  final String id;
+  final String topic;
+
+  const NotificationRoomRef(this.id, this.topic);
+
+  factory NotificationRoomRef.fromJson(Json json) =>
+      NotificationRoomRef(json['id'] as String, json['topic'] as String? ?? '');
+}
+
+class AppNotification {
+  final String id;
+  final NotificationType type;
+
+  /// Null when hidden (anonymous posts).
+  final UserSummary? actor;
+  final NotificationPostRef? post;
+  final NotificationCommunityRef? community;
+  final NotificationRoomRef? room;
+  final bool read;
+  final DateTime createdAt;
+
+  const AppNotification({
     required this.id,
-    required this.senderId,
-    required this.receiverId,
     required this.type,
-    required this.data,
+    this.actor,
+    this.post,
+    this.community,
+    this.room,
     required this.read,
-    required this.archived,
     required this.createdAt,
-    required this.updatedAt,
   });
 
-  factory NotificationModel.fromJson(Map<String, dynamic> json) {
-    NotificationType notificationType;
-    switch (json['type']) {
-      case 'friend_request':
-        notificationType = NotificationType.friendRequest;
-        break;
-      case 'friend_request_accepted':
-        notificationType = NotificationType.friendRequestAccepted;
-        break;
-      case 'chat_invitation':
-        notificationType = NotificationType.chatInvitation;
-        break;
-      default:
-        notificationType =
-            NotificationType
-                .friendRequest; // Or handle unknown types differently
-        break;
-    }
-    return NotificationModel(
-      id: json['_id'] ?? '', // Assuming MongoDB _id
-      senderId: json['senderId'] ?? 'zic_team',
-      receiverId: json['receiverId'] ?? '',
-      type: notificationType,
-      data: Map<String, dynamic>.from(json['data'] ?? {}),
-      read: json['read'] ?? false,
-      archived: json['archived'] ?? false,
-      createdAt: DateTime.tryParse(json['createdAt'] ?? '') ?? DateTime.now(),
-      updatedAt: DateTime.tryParse(json['updatedAt'] ?? '') ?? DateTime.now(),
-    );
-  }
+  factory AppNotification.fromJson(Json json) => AppNotification(
+    id: json['id'] as String,
+    type: NotificationType.parse(json['type']),
+    actor: parseOrNull(json['actor'], UserSummary.fromJson),
+    post: parseOrNull(json['post'], NotificationPostRef.fromJson),
+    community: parseOrNull(json['community'], NotificationCommunityRef.fromJson),
+    room: parseOrNull(json['room'], NotificationRoomRef.fromJson),
+    read: json['read'] as bool? ?? false,
+    createdAt: parseDate(json['createdAt']),
+  );
 
-  Map<String, dynamic> toJson() {
-    String typeString;
-    switch (type) {
-      case NotificationType.friendRequest:
-        typeString = 'friend_request';
-        break;
-      case NotificationType.friendRequestAccepted:
-        typeString = 'friend_request_accepted';
-        break;
-      case NotificationType.chatInvitation:
-        typeString = 'chat_invitation';
-        break;
-      case NotificationType.reply:
-        // TODO: Handle this case.
-        throw UnimplementedError();
-      case NotificationType.mention:
-        // TODO: Handle this case.
-        throw UnimplementedError();
-    }
-    return {
-      '_id': id, // Assuming MongoDB _id
-      'senderId': senderId,
-      'receiverId': receiverId,
-      'type': typeString,
-      'data': data,
-      'read': read,
-      'archived': archived,
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt.toIso8601String(),
-    };
-  }
+  AppNotification markRead() => AppNotification(
+    id: id,
+    type: type,
+    actor: actor,
+    post: post,
+    community: community,
+    room: room,
+    read: true,
+    createdAt: createdAt,
+  );
+
+  /// Human sentence, without the actor name (rendered bold separately).
+  String get text => switch (type) {
+    NotificationType.friendRequest => 'sent you a friend request',
+    NotificationType.friendAccepted => 'accepted your friend request',
+    NotificationType.postReply => 'replied to your post',
+    NotificationType.postLike => 'liked your post',
+    NotificationType.postMention => 'mentioned you in a post',
+    NotificationType.communityJoinRequest =>
+      'wants to join ${community?.name ?? 'your community'}',
+    NotificationType.communityRequestAccepted =>
+      'accepted you into ${community?.name ?? 'a community'}',
+    NotificationType.communityInvite =>
+      'invited you to join ${community?.name ?? 'a community'}',
+    NotificationType.roomInvite =>
+      'added you to ${room?.topic.isNotEmpty == true ? room!.topic : 'a chat'}',
+    NotificationType.unknown => 'sent you a notification',
+  };
 }

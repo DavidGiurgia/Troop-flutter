@@ -1,30 +1,32 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:zic_flutter/main.dart';
+import 'package:zic_flutter/core/models/post.dart';
+import 'package:zic_flutter/core/utils/format.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('timeAgo buckets', () {
+    final now = DateTime.now();
+    expect(timeAgo(now), 'now');
+    expect(timeAgo(now.subtract(const Duration(minutes: 5))), '5m');
+    expect(timeAgo(now.subtract(const Duration(hours: 3))), '3h');
+    expect(timeAgo(now.subtract(const Duration(days: 2))), '2d');
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('Post.fromJson tolerates a minimal payload', () {
+    final post = Post.fromJson({
+      'id': 'p1',
+      'type': 'poll',
+      'poll': {
+        'options': [
+          {'text': 'a', 'votes': 1},
+          {'text': 'b', 'votes': 3},
+        ],
+        'totalVotes': 4,
+        'myVote': 1,
+      },
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    expect(post.type, PostType.poll);
+    expect(post.poll!.share(1), 0.75);
+    expect(post.author, isNull);
   });
 }
