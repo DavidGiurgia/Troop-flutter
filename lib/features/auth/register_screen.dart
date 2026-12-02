@@ -97,6 +97,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
       // The shell switches to the app; this route is popped by the app.
     } catch (e) {
+      debugPrint('[auth] failed: $e');
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _loading = false);

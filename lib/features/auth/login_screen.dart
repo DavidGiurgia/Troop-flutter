@@ -42,6 +42,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .read(sessionProvider.notifier)
           .login(_identifier.text.trim(), _password.text);
     } catch (e) {
+      debugPrint('[auth] failed: $e');
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _loading = false);

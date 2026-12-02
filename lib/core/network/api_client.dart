@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zic_flutter/core/config.dart';
 import 'package:zic_flutter/core/network/api_exception.dart';
@@ -27,6 +28,7 @@ class ApiClient {
           contentType: Headers.jsonContentType,
         ),
       ) {
+    if (kDebugMode) _dio.interceptors.add(_DebugLog());
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -154,3 +156,30 @@ final tokenStoreProvider = Provider<TokenStore>((ref) => TokenStore());
 final apiClientProvider = Provider<ApiClient>(
   (ref) => ApiClient(ref.watch(tokenStoreProvider)),
 );
+
+/// Debug builds print every API call to the console (`flutter run` output).
+class _DebugLog extends Interceptor {
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    debugPrint('[api] -> ${options.method} ${options.uri}');
+    handler.next(options);
+  }
+
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    final o = response.requestOptions;
+    debugPrint('[api] <- ${response.statusCode} ${o.method} ${o.uri.path}');
+    handler.next(response);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    final o = err.requestOptions;
+    final status = err.response?.statusCode;
+    debugPrint(
+      '[api] !! ${o.method} ${o.uri} failed: '
+      '${status ?? err.type.name} ${err.response?.data ?? err.message ?? ''}',
+    );
+    handler.next(err);
+  }
+}
