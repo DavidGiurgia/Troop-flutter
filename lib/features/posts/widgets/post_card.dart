@@ -34,6 +34,9 @@ class PostCard extends ConsumerWidget {
   /// Tapping opens the post detail.
   final bool openOnTap;
 
+  /// Draws a divider below (in lists), so a deleted post leaves no gap.
+  final bool divider;
+
   const PostCard({
     super.key,
     required this.postId,
@@ -41,6 +44,7 @@ class PostCard extends ConsumerWidget {
     this.showReplyingTo = true,
     this.threadLine = false,
     this.openOnTap = true,
+    this.divider = false,
   });
 
   @override
@@ -48,41 +52,45 @@ class PostCard extends ConsumerWidget {
     final post = ref.watch(postProvider(postId));
     if (post == null) return const SizedBox.shrink();
 
-    return InkWell(
+    final card = InkWell(
       onTap: openOnTap
           ? () => push(context, PostDetailScreen(postId: post.id))
           : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Column(
-                children: [
-                  _PostAvatar(post: post),
-                  if (threadLine)
-                    Expanded(
-                      child: Container(
-                        width: 2,
-                        margin: const EdgeInsets.only(top: 6),
-                        color: context.hairline,
-                      ),
-                    ),
-                ],
+        // A Stack, not IntrinsicHeight: captions use LayoutBuilder and media
+        // use PageView, neither of which supports intrinsic sizing.
+        child: Stack(
+          children: [
+            if (threadLine)
+              Positioned(
+                left: _PostAvatar.size / 2 - 1,
+                top: _PostAvatar.size + 6,
+                bottom: 0,
+                child: Container(width: 2, color: context.hairline),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: PostBody(
-                  post: post,
-                  showCommunity: showCommunity,
-                  showReplyingTo: showReplyingTo,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _PostAvatar(post: post),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: PostBody(
+                    post: post,
+                    showCommunity: showCommunity,
+                    showReplyingTo: showReplyingTo,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
+    );
+    if (!divider) return card;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [card, const Divider()],
     );
   }
 }
@@ -183,60 +191,70 @@ class _Header extends ConsumerWidget {
 
     return Row(
       children: [
-        Flexible(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                if (post.anonymous && post.isMine)
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: Text.rich(
                   TextSpan(
-                    text: '  · anonymous',
-                    style: TextStyle(color: context.muted, fontSize: 13),
+                    children: [
+                      TextSpan(
+                        text: name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (post.anonymous && post.isMine)
+                        TextSpan(
+                          text: '  · anonymous',
+                          style: TextStyle(color: context.muted, fontSize: 13),
+                        ),
+                      TextSpan(
+                        text: '  ${timeAgo(post.createdAt)}',
+                        style: TextStyle(color: context.muted, fontSize: 13),
+                      ),
+                      if (post.editedAt != null)
+                        TextSpan(
+                          text: ' · edited',
+                          style: TextStyle(color: context.muted, fontSize: 13),
+                        ),
+                    ],
                   ),
-                TextSpan(
-                  text: '  ${timeAgo(post.createdAt)}',
-                  style: TextStyle(color: context.muted, fontSize: 13),
-                ),
-                if (post.editedAt != null)
-                  TextSpan(
-                    text: ' · edited',
-                    style: TextStyle(color: context.muted, fontSize: 13),
-                  ),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        if (showCommunity && community != null) ...[
-          const SizedBox(width: 6),
-          Flexible(
-            child: GestureDetector(
-              onTap: () =>
-                  push(context, CommunityScreen(communityId: community.id)),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: context.subtle,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  community.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
                 ),
               ),
-            ),
+              if (showCommunity && community != null) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: GestureDetector(
+                    onTap: () => push(
+                      context,
+                      CommunityScreen(communityId: community.id),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.subtle,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        community.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
-        const Spacer(),
+        ),
         SizedBox(
           width: 32,
           height: 28,
@@ -384,7 +402,11 @@ Future<void> showPostMenu(BuildContext context, WidgetRef ref, Post post) {
   ]);
 }
 
-Future<void> _editCaption(BuildContext context, WidgetRef ref, Post post) async {
+Future<void> _editCaption(
+  BuildContext context,
+  WidgetRef ref,
+  Post post,
+) async {
   final controller = TextEditingController(text: post.caption);
   final text = await showDialog<String>(
     context: context,

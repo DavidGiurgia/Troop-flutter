@@ -213,7 +213,10 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     prependTo(all, all.notifier);
     final meId = ref.read(sessionUserIdProvider);
     if (meId != null) {
-      final mine = userPostsProvider((userId: meId, filter: ProfileFilter.posts));
+      final mine = userPostsProvider((
+        userId: meId,
+        filter: ProfileFilter.posts,
+      ));
       prependTo(mine, mine.notifier);
     }
   }
@@ -307,7 +310,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  if (widget.replyTo != null) _ReplyContext(post: widget.replyTo!),
+                  if (widget.replyTo != null)
+                    _ReplyContext(post: widget.replyTo!),
                   if (!_isReply)
                     Align(
                       alignment: Alignment.centerLeft,
@@ -350,8 +354,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                               maxLines: null,
                               minLines: 2,
                               keyboardType: TextInputType.multiline,
-                              textCapitalization:
-                                  TextCapitalization.sentences,
+                              textCapitalization: TextCapitalization.sentences,
                               style: const TextStyle(fontSize: 16),
                               decoration: InputDecoration(
                                 hintText: _isReply
@@ -670,15 +673,19 @@ class _Toolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget tool(IconData icon, _Attachment kind, VoidCallback onTap, String tip) =>
-        IconButton(
-          tooltip: tip,
-          onPressed: enabled ? onTap : null,
-          icon: Icon(
-            icon,
-            color: attachment == kind ? AppColors.accent : context.foreground,
-          ),
-        );
+    Widget tool(
+      IconData icon,
+      _Attachment kind,
+      VoidCallback onTap,
+      String tip,
+    ) => IconButton(
+      tooltip: tip,
+      onPressed: enabled ? onTap : null,
+      icon: Icon(
+        icon,
+        color: attachment == kind ? AppColors.accent : context.foreground,
+      ),
+    );
 
     return SafeArea(
       top: false,
@@ -689,7 +696,12 @@ class _Toolbar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
           children: [
-            tool(Icons.photo_library_outlined, _Attachment.media, onMedia, 'Photos & videos'),
+            tool(
+              Icons.photo_library_outlined,
+              _Attachment.media,
+              onMedia,
+              'Photos & videos',
+            ),
             tool(Icons.poll_outlined, _Attachment.poll, onPoll, 'Poll'),
             tool(Icons.link, _Attachment.link, onLink, 'Link'),
             const Spacer(),
@@ -707,7 +719,10 @@ class _Toolbar extends StatelessWidget {
             if (anonymousAllowed) ...[
               Icon(Icons.masks_outlined, size: 18, color: context.muted),
               const SizedBox(width: 4),
-              Text('Anonymous', style: TextStyle(fontSize: 13, color: context.muted)),
+              Text(
+                'Anonymous',
+                style: TextStyle(fontSize: 13, color: context.muted),
+              ),
               Transform.scale(
                 scale: 0.8,
                 child: Switch(

@@ -121,10 +121,7 @@ class _OptionBar extends StatelessWidget {
                         padding: const EdgeInsets.only(left: 8),
                         child: Text(
                           '${(share * 100).round()}%',
-                          style: TextStyle(
-                            color: context.muted,
-                            fontSize: 13,
-                          ),
+                          style: TextStyle(color: context.muted, fontSize: 13),
                         ),
                       ),
                   ],

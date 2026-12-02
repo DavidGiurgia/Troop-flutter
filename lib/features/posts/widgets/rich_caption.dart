@@ -12,12 +12,7 @@ class RichCaption extends StatefulWidget {
   final double fontSize;
   final int? maxLines;
 
-  const RichCaption(
-    this.text, {
-    super.key,
-    this.fontSize = 15,
-    this.maxLines,
-  });
+  const RichCaption(this.text, {super.key, this.fontSize = 15, this.maxLines});
 
   @override
   State<RichCaption> createState() => _RichCaptionState();

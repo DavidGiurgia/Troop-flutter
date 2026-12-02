@@ -36,9 +36,11 @@ class PostList extends ConsumerWidget {
       empty: empty,
       onRefresh: () => ref.read(notifier).refresh(),
       onLoadMore: () => ref.read(notifier).loadMore(),
+      separated: false,
       itemBuilder: (context, id, _) => PostCard(
         key: ValueKey(id),
         postId: id,
+        divider: true,
         showCommunity: showCommunity,
         showReplyingTo: showReplyingTo,
       ),

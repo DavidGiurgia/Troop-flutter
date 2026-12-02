@@ -106,8 +106,13 @@ class _Thread extends ConsumerWidget {
           style: TextStyle(color: context.muted),
         ),
       ),
-      itemBuilder: (context, id, _) =>
-          PostCard(key: ValueKey(id), postId: id, showReplyingTo: false),
+      separated: false,
+      itemBuilder: (context, id, _) => PostCard(
+        key: ValueKey(id),
+        postId: id,
+        showReplyingTo: false,
+        divider: true,
+      ),
     );
   }
 }
